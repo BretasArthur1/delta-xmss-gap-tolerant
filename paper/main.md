@@ -4,7 +4,7 @@ Arthur Bretas Oliveira
 
 ## Abstract
 
-Hash-based signatures such as XMSS attach an authentication path of `h` hash values to every signature, and when one signer produces signatures in a row most of that path repeats. Delta-XMSS sends only the nodes that changed, about two per signature, and the receiver patches the path it kept. The scheme works only while the receiver sees every signature in order: after one lost message, no later path can be rebuilt. It also sends, in each delta, a node the receiver has just computed for itself. We describe an encoding that drops both restrictions. A delta may be taken against any earlier index, so a receiver that missed some signatures gets a longer delta, growing with the logarithm of the gap. Leaving out the redundant node halves the average for consecutive signatures, from two nodes to one, and every other signature then needs no path bytes at all. Each delta states the index it was taken against, so the sender tracks nothing about its receivers, and a receiver that cannot use one asks for a full path. Verification is untouched: the receiver rebuilds the complete path and checks it against the public key, as in Delta-XMSS. Our motivating case is post-quantum Alpenglow, the hash-based variant of Solana's consensus protocol, where proving finality to an outside client costs a 456-byte path for every 24-byte vote signature and no proof format has been defined. We report preliminary byte counts from a simulator, for XMSS and for the Alpenglow tree, with and without message loss.
+Hash-based signatures such as XMSS attach an authentication path of `h` hash values to every signature, and when one signer produces signatures in a row most of that path repeats. Delta-XMSS sends only the nodes that changed, about two per signature, and the receiver patches the path it kept. The scheme works only while the receiver sees every signature in order: after one lost message, no later path can be rebuilt. It also sends, in each delta, a node the receiver has just computed for itself. We describe an encoding that drops both restrictions. A delta may be taken against any earlier index, so a receiver that missed some signatures gets a longer delta, growing with the logarithm of the gap. Leaving out the redundant node halves the average for consecutive signatures, from two nodes to one, and every other signature then needs no path bytes at all. Each delta states the index it was taken against, so the sender tracks nothing about its receivers, and a receiver that cannot use one asks for a full path. Verification is untouched: the receiver rebuilds the complete path and checks it against the public key, as in Delta-XMSS. Our motivating case is post-quantum Alpenglow, the hash-based variant of Solana's consensus protocol, where proving finality to an outside client costs a 456-byte path for every 24-byte vote signature and no proof format has been defined. A simulator gives byte counts for XMSS and for the Alpenglow tree, with and without message loss. We also replayed 10,000 slots of Solana mainnet votes from just before Alpenglow went live. In that replay, paths shrink from 456 bytes per vote to 120, and a compact finality proof from 39.3 KB to 17.0 KB. A client that checks one proof per leader window of four slots still gets 20.3 KB. Delta-XMSS gives that client full paths, because it never sees the signer's previous vote.
 
 ## 1. Introduction
 
@@ -123,11 +123,46 @@ The receiver does not have to hold the base itself.
 
 For consecutive indices, `d(a, a+1) = ν(a) + 1`, where `ν(a)` counts the trailing one bits of `a`. The delta therefore has `ν(a)` nodes, against `ν(a) + 1` in Delta-XMSS. Over uniformly random `a` the mean of `ν(a)` is 1, and `ν(a) = 0` for every even `a`, so every other signature carries no path nodes.
 
-For a gap `g = b − a`, the two indices differ above bit `m` only if adding `g` carries across a multiple of `2^m`, which for uniform `a` has probability at most `g / 2^m`. Summing over `m` gives
+When the receiver has missed signatures, the delta is taken across a gap `g = b − a`, and its size grows with the logarithm of the gap.
 
-`E[d(a, a+g)] ≤ ⌈log2 g⌉ + 2`
+**Theorem 2 (Delta size across a gap).** Let `1 ≤ g < 2^h`, let `a` be uniform on `{0, …, 2^h − g − 1}`, and let `M = ⌈log2 g⌉`. Then
 
-so the delta grows with the logarithm of the gap. The worst case is `h − 1` nodes, when `a` and `b` lie in different halves of the tree.
+`E[d(a, a+g)] ≤ M + 2g / 2^M ≤ ⌈log2 g⌉ + 2`
+
+*Proof.* By Definition 1, `d(a, b) > m` exactly when `⌊a / 2^m⌋ ≠ ⌊b / 2^m⌋`. Since `d` takes values in `{1, …, h}`,
+
+`E[d(a, a+g)] = Σ_{m=0}^{h−1} Pr[d(a, a+g) > m]`
+
+We split the sum at `M`, which is at most `h` because `g < 2^h`.
+
+For `m < M` we have `2^m < g` and bound the probability by 1. There are `M` such terms.
+
+For `m ≥ M` we have `2^m ≥ g`. The quotients `⌊a / 2^m⌋` and `⌊(a+g) / 2^m⌋` differ exactly when the interval `(a, a+g]` contains a multiple of `2^m`, and since the interval has length `g ≤ 2^m` it contains at most one. Because `0 < a + g < 2^h`, that multiple is `c = k · 2^m` for some `1 ≤ k ≤ 2^{h−m} − 1`. For each such `c` the values of `a` with `c ∈ (a, a+g]` are `c − g, …, c − 1`, which are `g` values, all in the range of `a` because `c ≥ 2^m ≥ g` and `c ≤ 2^h − 2^m ≤ 2^h − g`. So
+
+`Pr[d(a, a+g) > m] = g (2^{h−m} − 1) / (2^h − g) ≤ g / 2^m`
+
+where the inequality rearranges to `2^h − 2^m ≤ 2^h − g`, that is, `g ≤ 2^m`.
+
+Adding both parts,
+
+`E[d(a, a+g)] ≤ M + Σ_{m≥M} g / 2^m = M + 2g / 2^M`
+
+and `2g / 2^M ≤ 2` because `2^M ≥ g`. ∎
+
+A delta carries `d − 1` nodes, so across a gap of `g` it carries on average at most `⌈log2 g⌉ + 1`. For `g = 1` the theorem gives the mean of two levels, one node, found above for consecutive signatures. When `g` is a power of two the middle term equals the right-hand bound, and in a tree much taller than `log2 g` the bound is nearly exact. The worst case is `h − 1` nodes, when `a` and `b` lie in different halves of the tree.
+
+The bound predicts every gap-dependent figure in Section 5. In the Ax tree, two votes of the same type share their four lowest bits, so the theorem applies to the slot index and the gap in leaves is 16 times the gap in slots.
+
+| Case | Gap `g` (leaves) | Bound, nodes | Bound, bytes | Measured, bytes |
+|---|---|---|---|---|
+| XMSS h=10, `k=2` | 2 | 2 | 64 | 63.6 |
+| XMSS h=10, `k=4` | 4 | 3 | 96 | 95.0 |
+| XMSS h=10, `k=8` | 8 | 4 | 128 | 125.9 |
+| Ax, consecutive slots | 16 | 5 | 120 | 120.0 (sim), 120.3 (mainnet) |
+| Ax, `k=4` or one proof per leader window | 64 | 7 | 168 | 168.0 (sim), 168.9 (mainnet) |
+| Ax, `k=8` | 128 | 8 | 192 | 191.9 |
+
+The simulated values sit at or just below the bound, and the gaps here are powers of two, where the bound is tight. The XMSS rows fall a little short because a tree of height 10 is not much taller than the gap. The mainnet values sit slightly above because they include the few votes that needed a full path.
 
 ### 4.5 Protocol
 
@@ -175,7 +210,7 @@ Mean path bytes per signature, and recoveries per 1,000 signatures (counting sim
 | Ours, k = 4 | 95.0 | 95.0 | 95.0 | 0.1 | 168.0 | 168.0 |
 | Ours, k = 8 | 125.9 | 125.9 | 125.9 | 0 | 191.9 | 191.9 |
 
-The table has the means. With no loss the two delta schemes behave as the analysis predicts: Delta-XMSS sends two nodes per signature and ours sends one. They separate once messages start to go missing. At 10% loss Delta-XMSS has drifted up to 92.5 bytes per signature and needs a full path 89 times in every 1,000 signatures, while our encoding with feedback sits at 35.3 bytes and never needs one. Without feedback the picture is a trade: every doubling of `k` adds one node to each signature, and by `k=4` recoveries have all but vanished even at 10% loss. The Ax tree is less kind to us. There the improvement over Delta-XMSS is 120 bytes against 144, because four levels of every path are new in each slot and an encoding of this kind has to send them. We have not yet looked at bursty loss, at erasure coding over deltas, or at a full Alpenglow proof with many validators.
+The table has the means. With no loss the two delta schemes behave as the analysis predicts: Delta-XMSS sends two nodes per signature and ours sends one. They separate once messages start to go missing. At 10% loss Delta-XMSS has drifted up to 92.5 bytes per signature and needs a full path 89 times in every 1,000 signatures, while our encoding with feedback sits at 35.3 bytes and never needs one. Without feedback the picture is a trade: every doubling of `k` adds one node to each signature, and by `k=4` recoveries have all but vanished even at 10% loss. The Ax tree is less kind to us. There the improvement over Delta-XMSS is 120 bytes against 144, because four levels of every path are new in each slot and an encoding of this kind has to send them. We have not yet looked at bursty loss or at erasure coding over deltas. Section 5.4 takes up full Alpenglow proofs with many validators.
 
 ### 5.3 XMSS benchmark
 
@@ -183,7 +218,28 @@ The table has the means. With no loss the two delta schemes behave as the analys
 
 ### 5.4 Alpenglow finalization proofs
 
-*To write: bytes per proof and per second against full paths, real stake distribution, validators missing from proofs.*
+Section 2.3 priced a compact proof from a stake snapshot. Our savings rest on a further assumption: that the validators in one slot's proof are mostly those in the previous one, so the client already holds a path for each. We checked both against real participation.
+
+Alpenglow votes do not land on chain, so we used the last TowerBFT slots before Solana mainnet switched to Alpenglow, which happened between slots 459,652,995 and 459,653,042. Every TowerBFT vote lists the validator's 31 most recent voted slots, so reading every 16th block recovers who voted on which slot. In the 10,000 slots from 459,642,900, 665 validators cast 6.53 million votes, and 9,964 of the slots received votes. For each of those slots `experiments/proofs.py` builds the compact proof largest stake first, until notarization approvals reach 20% and finalization votes 60%, and counts the path bytes a client receives under each encoding. We follow two clients. One checks every slot. The other checks one proof per leader window: finalizing a block also finalizes its ancestors, so one slot in each window of four is enough. (We take every fourth slot that received votes; the gap between checked slots is the same whether or not they line up with window boundaries.) Slot 459,648,000 starts a new Ax epoch, so at that slot every validator has a new tree and the client's cached paths are useless. Stake comes from the 11 December 2026 snapshot rather than the window's epoch, and the 17 validators that voted then but hold no stake now are left out. TowerBFT participation stands in for Alpenglow participation, which no public record shows.
+
+In 18 slots the voters never reached 60% of the stake. These look like minority forks, and they get no proof. In the other 9,946 slots the notarization approvals almost always came from the 8 largest validators, though one slot needed 24. Finalization took 58.4 votes on average and up to 170 when large validators had not voted, which is why the full-path proof averages a little above the 39,104 bytes of Section 2.3. Across all proofs the client already held a path for 99.95% of the votes.
+
+Path bytes per vote and proof bytes per slot, 10,000 mainnet slots:
+
+| Client checks | Encoding | Path bytes per vote | Proof bytes, mean | Proof bytes, max | vs full paths |
+|---|---|---|---|---|---|
+| every slot | Full path | 456.0 | 39,292 | 92,864 | 100% |
+| | Delta-XMSS | 144.4 | 18,603 | 79,328 | 47.3% |
+| | Ours, with feedback | 120.3 | 17,005 | 78,200 | 43.3% |
+| one per leader window | Full path | 456.0 | 39,335 | 92,864 | 100% |
+| | Delta-XMSS | 455.9 | 39,329 | 92,864 | 100% |
+| | Ours, with feedback | 168.9 | 20,251 | 78,512 | 51.5% |
+
+For a client that checks every slot, paths fall from 456 bytes per vote to 120 and a proof from 39.3 KB to 17.0 KB. With a block every 200 ms that is 0.68 Mbit/s instead of 1.57. These per-vote figures match the single-validator simulation of Section 5.2 (120 and 144 bytes), so real participation costs almost nothing over the model. Delta-XMSS comes close here, because a client that reads every slot sees each validator's votes in order. The two separate when the client reads less often. With one proof per leader window, the path the client holds for a validator never comes from that validator's previous vote, so Delta-XMSS cannot decode a single delta and falls back to full paths. Our encoding still sends 169 bytes per vote, and the proof stays at 20.3 KB.
+
+Two kinds of proof cost well above the mean. The first proof of an epoch costs as much as full paths, 39,104 bytes, under every encoding; at one Ax epoch per hour that matters little. The largest proofs come from slots with low turnout: slot 459,643,036 needed 178 votes, 131 of them from validators outside the previous proof, and cost 78.2 KB with our encoding. Half of our proofs stay under 16.9 KB and 99% under 25.1 KB. Part of the tail may come from the proxy. A TowerBFT validator can skip a slot and vote on its child. If Alpenglow validators vote on each slot more consistently, real proofs will need fewer replacement votes; we have not measured this.
+
+Three things remain open: whether Alpenglow participation looks like TowerBFT participation, whether one window of 10,000 slots is typical, and what loss on the client's own link does to these numbers.
 
 ## 6. Discussion and Limitations
 
