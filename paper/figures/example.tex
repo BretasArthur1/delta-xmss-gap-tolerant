@@ -1,0 +1,12 @@
+\begin{tikzpicture}
+  \tree{3}{0.95}
+  \draw[aclimb] (n-0-5) -- (n-1-2);
+  \draw[climb] (n-0-6) -- (n-1-3) -- (n-2-1) -- (n-3-0);
+  \node[onpath] at (n-0-6) {}; \node[onpath] at (n-1-3) {}; \node[onpath] at (n-2-1) {}; \node[onpath] at (n-3-0) {};
+  \node[sent] at (n-0-7) {}; \node[comp] at (n-1-2) {}; \node[kept] at (n-2-0) {};
+  \node[lab, below=9pt] at (n-0-5.south) {$a$}; \node[lab, below=9pt] at (n-0-6.south) {$b$};
+  \node[lab, anchor=south east] at ($(n-1-2.north west)+(0.05,-0.02)$) {$\mathrm{anc}_1(a)$};
+  \node[lab, anchor=east] at ($(n-2-0.west)+(-0.05,0.1)$) {$\mathrm{sib}_2(a)$};
+  \node[lab, anchor=west] at ($(n-3-0.east)+(0.05,0.1)$) {root};
+  \legend{(7.6,2.2)}
+\end{tikzpicture}

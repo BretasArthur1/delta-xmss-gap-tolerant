@@ -1,0 +1,19 @@
+\begin{tikzpicture}
+\begin{axis}[paper, toplegend=2, width=11.5cm, height=5.3cm,
+  xmode=log, log basis x=2, xmin=0.9, xmax=300, ymin=0, ymax=10,
+  xtick={1,2,4,8,16,32,64,128,256}, xticklabels={1,2,4,8,16,32,64,128,256}, ytick={0,2,4,6,8,10},
+  xlabel={Gap $g$ between the index the receiver holds and the new one (leaves)},
+  ylabel={Mean delta size (nodes)}]
+  \addplot[black] table[x=g,y=bound]{figures/data/gap.dat};
+  \addlegendentry{Theorem 2}
+  \addplot[only marks, mark=o, mark size=2.6pt, oiOrange, line width=1pt] table[x=g,y=nodes]{figures/data/gap-sim10.dat};
+  \addlegendentry{simulator, XMSS $h=10$}
+  \addplot[black!45, densely dashed, const plot mark left, line width=0.7pt] table[x=g,y=simple]{figures/data/gap.dat};
+  \addlegendentry{$\lceil\log_2 g\rceil+1$}
+  \addplot[only marks, mark=square, mark size=2.4pt, oiBlue, line width=1pt] table[x=g,y=nodes]{figures/data/gap-sim19.dat};
+  \addlegendentry{simulator, Ax tree $h=19$}
+  \addlegendimage{empty legend}\addlegendentry{}
+  \addplot[only marks, mark=x, mark size=4pt, black, line width=1.2pt] table[x=g,y=nodes]{figures/data/gap-mainnet.dat};
+  \addlegendentry{mainnet replay, Ax tree}
+\end{axis}
+\end{tikzpicture}

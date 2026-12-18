@@ -1,0 +1,65 @@
+% Shared look of the paper's figures and charts. Loaded once from main.tex.
+% Okabe-Ito colours; each role also differs in fill and outline, so the
+% figure reads in greyscale.
+\definecolor{oiBlue}{RGB}{0,114,178}
+\definecolor{oiOrange}{RGB}{213,94,0}
+\tikzset{
+  nd/.style={circle, draw=black!40, line width=0.4pt, minimum size=4.4mm, inner sep=0pt, fill=white},
+  sent/.style={nd, fill=oiBlue, draw=oiBlue},
+  comp/.style={nd, draw=oiOrange, line width=1.3pt, fill=white, double, double distance=0.9pt},
+  kept/.style={nd, draw=black!65, densely dashed, line width=0.7pt, fill=black!14},
+  onpath/.style={nd, draw=black, line width=1pt},
+  edge/.style={draw=black!35, line width=0.4pt},
+  climb/.style={draw=black, line width=1pt},
+  aclimb/.style={draw=oiOrange, line width=0.9pt, densely dotted},
+  lab/.style={font=\footnotesize, text height=1.5ex, text depth=0.4ex},
+}
+% \tree{height}{leaf spacing}: nodes n-level-index
+\newcommand{\tree}[2]{%
+  \foreach \j in {0,...,#1}{%
+    \pgfmathtruncatemacro{\last}{2^(#1-\j)-1}%
+    \foreach \k in {0,...,\last}{%
+      \node[nd] (n-\j-\k) at ({(\k*2^\j+(2^\j-1)/2)*#2},{\j*0.78}) {};}}%
+  \foreach \j in {1,...,#1}{%
+    \pgfmathtruncatemacro{\last}{2^(#1-\j)-1}%
+    \pgfmathtruncatemacro{\jj}{\j-1}%
+    \foreach \k in {0,...,\last}{%
+      \pgfmathtruncatemacro{\l}{2*\k}\pgfmathtruncatemacro{\r}{2*\k+1}%
+      \draw[edge] (n-\j-\k) -- (n-\jj-\l); \draw[edge] (n-\j-\k) -- (n-\jj-\r);}}%
+  \pgfmathtruncatemacro{\last}{2^#1-1}%
+  \foreach \k in {0,...,\last}{\node[lab, below=0.5pt] at (n-0-\k.south) {\k};}}
+\newcommand{\legend}[1]{%
+  \begin{scope}[shift={#1}]
+    \node[sent] at (0,0) {}; \node[lab, anchor=west] at (0.3,0) {sent in the delta};
+    \node[comp] at (0,-0.6) {}; \node[lab, anchor=west] at (0.3,-0.6) {computed by the receiver when it verified $a$};
+    \node[kept] at (0,-1.2) {}; \node[lab, anchor=west] at (0.3,-1.2) {kept from the path of $a$};
+    \node[onpath] at (0,-1.8) {}; \node[lab, anchor=west] at (0.3,-1.8) {recomputed on the way from $b$ to the root};
+  \end{scope}}
+\definecolor{oiGreen}{RGB}{0,158,115}
+\definecolor{oiYellow}{RGB}{230,159,0}
+\pgfplotsset{
+  paper/.style={
+    font=\footnotesize, axis lines=left, axis line style={line width=0.4pt, black!70},
+    tick align=outside, major tick length=2.5pt, minor tick length=0pt, tick style={black!70, line width=0.4pt},
+    ymajorgrids, grid style={black!10, line width=0.4pt},
+    label style={font=\footnotesize}, tick label style={font=\footnotesize},
+    legend style={draw=none, fill=none, font=\footnotesize, legend cell align=left},
+    every axis plot/.append style={line width=0.9pt},
+    clip=false,
+  },
+}
+% Legends sit above the plot, outside the data area.
+\pgfplotsset{
+  toplegend/.style={legend columns=#1, legend style={at={(0.5,1.04)}, anchor=south, draw=none, fill=none,
+    font=\footnotesize, /tikz/every odd column/.append style={column sep=4pt},
+    /tikz/every even column/.append style={column sep=10pt}}},
+  dx/.style={black, densely dashed, mark=x, mark size=3pt, mark options={solid}},
+  k1/.style={oiBlue, mark=*, mark size=2pt},
+  k2/.style={oiBlue, mark=square*, mark size=1.9pt},
+  k4/.style={oiBlue, mark=diamond*, mark size=2.7pt},
+  k8/.style={oiBlue, mark=triangle*, mark size=2.7pt},
+  k16/.style={oiBlue, mark=pentagon*, mark size=2.5pt},
+  c16/.style={oiOrange, densely dotted, line width=1.1pt, mark=o, mark size=2.3pt, mark options={solid}},
+  c32/.style={oiOrange, densely dotted, line width=1.1pt, mark=square, mark size=2.1pt, mark options={solid}},
+  floorline/.style={black!50, densely dashed, line width=0.6pt},
+}

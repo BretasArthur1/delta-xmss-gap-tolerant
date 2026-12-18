@@ -1,0 +1,34 @@
+\begin{tikzpicture}
+\begin{axis}[paper, name=a, width=7.1cm, height=5.3cm,
+  xmode=log, log basis x=2, ymode=log, xmin=1, xmax=8.6, ymin=0.01, ymax=150,
+  xtick={1.111,2,4,8}, xticklabels={indep.,2,4,8}, ytick={0.01,0.1,1,10,100}, yticklabels={0.01,0.1,1,10,100},
+  xlabel={(a) Mean burst length (messages)}, ylabel={Recoveries per 1{,}000 signatures},
+  legend columns=3, legend to name=burstylegend,
+  legend style={draw=none, fill=none, font=\footnotesize, /tikz/every odd column/.append style={column sep=3pt}, /tikz/every even column/.append style={column sep=9pt}}]
+  \addplot[dx] table[x=burst,y=rec]{figures/data/bursty-dxmss.dat}; \addlegendentry{Delta-XMSS}
+  \addplot[k1] table[x=burst,y=rec]{figures/data/bursty-k1.dat}; \addlegendentry{ours, $k=1$}
+  \addplot[k2] table[x=burst,y=rec]{figures/data/bursty-k2.dat}; \addlegendentry{ours, $k=2$}
+  \addplot[k4] table[x=burst,y=rec]{figures/data/bursty-k4.dat}; \addlegendentry{ours, $k=4$}
+  \addplot[k8] table[x=burst,y=rec]{figures/data/bursty-k8.dat}; \addlegendentry{ours, $k=8$}
+  \addplot[k16] table[x=burst,y=rec]{figures/data/bursty-k16.dat}; \addlegendentry{ours, $k=16$}
+  \addplot[c16] table[x=burst,y=rec]{figures/data/bursty-ec16p1.dat}; \addlegendentry{code, $n=16$}
+  \addplot[c32] table[x=burst,y=rec]{figures/data/bursty-ec32p1.dat}; \addlegendentry{code, $n=32$}
+  \addlegendimage{floorline, no marks}\addlegendentry{floor (bytes)}
+\end{axis}
+\begin{axis}[paper, at={(a.east)}, anchor=west, xshift=1.2cm, width=7.1cm, height=5.3cm,
+  ymode=log, xmin=20, xmax=170, ymin=0.2, ymax=20,
+  xtick={40,80,120,160}, ytick={0.3,1,3,10}, yticklabels={0.3,1,3,10},
+  xlabel={(b) Path bytes per signature, mean burst 8}]
+  \addplot[floorline, no marks] table[x=bytes,y=rec]{figures/data/bursty8-floor.dat};
+  \addplot[oiBlue, line width=0.6pt, no marks] table[x=bytes,y=rec]{figures/data/bursty8-ours.dat};
+  \addplot[k1, only marks] table[x=bytes,y=rec]{figures/data/bursty8-k1.dat};
+  \addplot[k2, only marks] table[x=bytes,y=rec]{figures/data/bursty8-k2.dat};
+  \addplot[k4, only marks] table[x=bytes,y=rec]{figures/data/bursty8-k4.dat};
+  \addplot[k8, only marks] table[x=bytes,y=rec]{figures/data/bursty8-k8.dat};
+  \addplot[k16, only marks] table[x=bytes,y=rec]{figures/data/bursty8-k16.dat};
+  \addplot[dx, only marks, line width=1pt] table[x=bytes,y=rec]{figures/data/bursty8-dxmss.dat};
+  \addplot[c16, only marks, solid, line width=1pt] table[x=bytes,y=rec]{figures/data/bursty8-ec16.dat};
+  \addplot[c32, only marks, solid, line width=1pt] table[x=bytes,y=rec]{figures/data/bursty8-ec32.dat};
+\end{axis}
+\node[anchor=south west] at ($(a.north west)+(-0.9,0.25)$) {\pgfplotslegendfromname{burstylegend}};
+\end{tikzpicture}
