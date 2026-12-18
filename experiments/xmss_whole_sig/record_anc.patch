@@ -1,0 +1,44 @@
+diff --git a/xmss_commons.c b/xmss_commons.c
+index 2b76b94..4d4854c 100644
+--- a/xmss_commons.c
++++ b/xmss_commons.c
+@@ -48,6 +48,10 @@ static void l_tree(const xmss_params *params,
+     memcpy(leaf, wots_pk, params->n);
+ }
+ 
++/* When set, compute_root copies the leaf and each node it computes below the
++   root here: tree_height nodes of n bytes. A delta receiver keeps them. */
++unsigned char *xmss_record_anc = 0;
++
+ /**
+  * Computes a root node given a leaf and an auth path
+  */
+@@ -58,6 +62,11 @@ static void compute_root(const xmss_params *params, unsigned char *root,
+ {
+     uint32_t i;
+     unsigned char buffer[2*params->n];
++    unsigned char *rec = xmss_record_anc;
++
++    if (rec) {
++        memcpy(rec, leaf, params->n);
++    }
+ 
+     /* If leafidx is odd (last bit = 1), current path element is a right child
+        and auth_path has to go left. Otherwise it is the other way around. */
+@@ -79,10 +88,16 @@ static void compute_root(const xmss_params *params, unsigned char *root,
+         /* Pick the right or left neighbor, depending on parity of the node. */
+         if (leafidx & 1) {
+             thash_h(params, buffer + params->n, buffer, pub_seed, addr);
++            if (rec) {
++                memcpy(rec + (i + 1) * params->n, buffer + params->n, params->n);
++            }
+             memcpy(buffer, auth_path, params->n);
+         }
+         else {
+             thash_h(params, buffer, buffer, pub_seed, addr);
++            if (rec) {
++                memcpy(rec + (i + 1) * params->n, buffer, params->n);
++            }
+             memcpy(buffer + params->n, auth_path, params->n);
+         }
+         auth_path += params->n;
