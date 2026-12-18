@@ -8,3 +8,5 @@
 *.fls
 *.synctex.gz
 paper/main.pdf
+pathdelta/target/
+__pycache__/
